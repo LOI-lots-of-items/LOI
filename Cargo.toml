@@ -1,0 +1,9 @@
+[package]
+name = "mod-loi"
+version = "1.0.0"
+edition = "2024"
+
+[dependencies]
+# The pinned SDK's API crate (.horizon/sdk/, copied from horizon/.local/api-source, see docs/dev.md).
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+serde_json = "1"
