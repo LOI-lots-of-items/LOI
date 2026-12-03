@@ -2,7 +2,7 @@ id = "loi"
 name = "LOI"
 version = "1.0.0"
 description = "Lots of Items: a JEI-style recipe viewer: every item beside your inventory, with search, recipes and uses (R / U), bookmarks and a \"+\" to fill the grid. Other mods' recipes show up without them doing anything."
-authors = []
+authors = ["Uroko"]
 license = "MIT"
 # A native mod: Rust in src/, compiled by the launcher against the game build [native] pins.
 api = "0.2"

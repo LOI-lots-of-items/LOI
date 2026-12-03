@@ -9,6 +9,17 @@ LOI is a native (Rust) mod for both the client and the server:
 
 Other mods have nothing to do to be supported: see [Supported mods](#supported-mods).
 
+## Install
+
+In the Horizon launcher, open the Mods page and choose **Add from GitHub** with `https://github.com/LOI-lots-of-items/LOI`, then **Build**. Or from the command line:
+
+```sh
+horizon-launcher mods add-github https://github.com/LOI-lots-of-items/LOI --trust-native-code
+horizon-launcher native-build --instance <INSTANCE>
+```
+
+LOI is a native mod: the launcher compiles it on your computer, and its code runs with your rights. As for any native mod, its source is here to read first.
+
 ## In game
 
 ### The item list

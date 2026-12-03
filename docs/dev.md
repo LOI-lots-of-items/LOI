@@ -1,52 +1,50 @@
 # Developing LOI
 
+LOI is a flat native mod project: `horizon-mod.toml`, `Cargo.toml`, `Cargo.lock`, `src/` and `assets/`. The Horizon modding docs cover the tools used here, in particular *Native mods: building and shipping*.
+
 ## Build and test
 
-Like Nexus (see `../nexus/docs/dev.md`): a developer build of Horizon from `~/Dev/modMC/horizon`, commit `8c402229`.
+The mod pins its Horizon build in `horizon-mod.toml` (`[native]`). The launcher compiles it against that build, with its own Rust toolchain.
 
 ```sh
-# Tests (fast, without the game)
-cargo +1.99.1 test
+# Unit tests (fast, without the game)
+cargo test
 
-# Lint and formatting (src/rustfmt.toml: 120 columns; the launcher refuses a .toml at the root)
+# Check the mod against its pinned SDK (fetched into .horizon/sdk/) and the package rules
+cargo horizon-mod check
+
+# Lint and formatting (src/rustfmt.toml: 120 columns)
 cargo clippy --all-targets
 cargo fmt
 
-# Build for the "Codex dev" instance
-HORIZON_LAUNCHER_DEVELOPER_SDK=~/Dev/modMC/horizon/.local/sdk-client \
-  ~/Dev/modMC/horizon/launcher/target/release/horizon-launcher native-build . \
-  --instance codex-dev \
-  --version developer-4a16c4c14d54e07ae8e4c1677b920fa0c0326ebd1556b87a3cc568a0e78b264e \
-  --trust-native-code
+# Build the mod into an instance; the instance plays the result at its next launch
+horizon-launcher native-build . --instance <INSTANCE> --trust-native-code
 ```
 
-- `.horizon/sdk/api` (ignored by git) is a copy of `~/Dev/modMC/horizon/.local/api-source`.
-- **`Cargo.lock` must follow the game's versions.** The launcher refuses a different dependency graph, for example: `proc-macro2 … unicode-ident 1.0.26 -> 1.0.27`. To rebuild it:
-
-  ```sh
-  cp ~/Dev/modMC/horizon/.local/sdk-client/Cargo.lock Cargo.lock
-  cargo +1.99.1 check --offline
-  ```
-
-  Do not run `cargo update`.
-- The launcher only packages `src/`, `assets/`, `data/`, the Cargo files, the manifest and top-level `README*`/`LICENSE*` files. Other files (`docs/`, `CHANGELOG.md`) are skipped, but a `.rs` or `.toml` outside `src/` is refused.
+- `.horizon/` holds the pinned SDK and is ignored by git.
+- `Cargo.lock` is the mod's registry dependency lock: the launcher refuses a dependency graph that differs from it. Regenerate it with `horizon-launcher native-lock .` (add `--update-lock` to pick new versions), never with `cargo update`.
+- The launcher packages `src/`, `assets/`, `data/`, the Cargo files, the manifest and top-level `README*`/`LICENSE*` files. Other files (`docs/`, `CHANGELOG.md`) are skipped, but a `.rs` or `.toml` outside `src/` is refused: that is why `rustfmt.toml` lives in `src/`.
+- On a local developer build of Horizon, point the launcher at its SDK and base version: `HORIZON_LAUNCHER_DEVELOPER_SDK=<sdk folder> horizon-launcher native-build . --version <developer tag> --instance <INSTANCE> --trust-native-code`.
+- To use LOI beside another mod you are developing, build both into the same instance from a folder that holds both mod folders: `native-build` takes a mod folder or a folder of them.
 
 ## Test in game
 
-Launch the instance with the control socket, then drive the game with `horizon-ctl`, as in Nexus's docs:
+Use a dedicated test instance and world rather than one you play in. Launch it with the control socket, then drive the game with `horizon-ctl` (it sits beside the game program of the installed version):
 
 ```sh
-HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1 ~/Dev/modMC/horizon/launcher/target/release/horizon-launcher play \
-  --instance codex-dev --world CodexTest --arg --control --arg --control-socket --arg <socket>
+horizon-launcher play --instance <INSTANCE> --world <WORLD> --arg --control --arg --control-socket --arg <SOCKET>
+horizon-ctl --socket <SOCKET> wait-ready
+horizon-ctl --socket <SOCKET> open-inventory
+horizon-ctl --socket <SOCKET> screenshot shot.png
 ```
 
-- Do not test while a game is running in "Codex dev": building is enough, the new version is used at the next launch.
-- Before a test, keep a copy of `config/loi/` and `horizon-mods/.horizon-mod-data/loi/`; put them back afterwards.
-- The CodexTest world is in creative mode. Do not leave it in survival when quitting: on the next launch, at night, the player died there and dropped their items (recovered with `/tp @e[type=minecraft:item,distance=..32] @s`).
+- LOI keeps its data in the instance: `config/loi/` (bookmarks, window position, player notes) and `horizon-mods/.horizon-mod-data/loi/` (settings). Back them up before a test and put them back after.
+- Prefer a creative world, and leave it in creative: a survival world left at night may kill the player before the next test.
 - LOI's panel is not in `ui`: aim at GUI coordinates (`click-at`, `drag-at`, `scroll-at X Y 0` to hover). A slot is 18 GUI pixels.
 - The search field takes every key while it has focus: Escape or a click elsewhere takes it back.
 - `key` sends no character and `type` sends no key; neither teaches the game the keyboard layout.
 - `drag-at` sends its whole drag between two frames: a good test for code that assumes a frame between two events.
+- Renaming the mod id makes Horizon ask, at the next opening of a world saved with the old id, whether to back it up and open it.
 
 ## How it works
 
@@ -102,14 +100,14 @@ The submodules of `client` share its state and types (`use super::*`).
 
 ## Verified in game
 
-On December 3, 2026, in "Codex dev" (GUI scale 4, 640 × 360 GUI pixels):
+For 1.0.0, at GUI scale 4 (640 × 360 GUI pixels):
 
 | Feature | Result |
 | --- | --- |
 | List | 9 columns on the right, pages "1/8", tooltip with the mod name in blue; mouse wheel, next page. |
-| Search | Live filtering ("cobblestone", "pierre"), clearing, Escape. |
+| Search | Live filtering, clearing, Escape. |
 | Recipes and uses | Left click, R and U, on the list, the bookmarks and an inventory slot. |
-| Recipe window | Crafting, furnace and stonecutter tabs; workstations on the left; type and page arrows; furnace with flame and "10 s · 0,1 XP"; exactly 176 × 166 over the survival inventory, 195 × 166 over the creative inventory; a single recipe centred. |
+| Recipe window | Crafting, furnace and stonecutter tabs; workstations on the left; type and page arrows; furnace with flame, cooking time and XP; exactly 176 × 166 over the survival inventory, 195 × 166 over the creative inventory; a single recipe centred. |
 | Whole grid | Crafting table at the top left, sticky stick in the middle column, brewing stand in the two bottom rows, two shapeless stones at the top left. |
 | "+" button | Four planks go into the 2 × 2 grid, the crafting table comes out, the window closes. |
 | Greyed "+" (2 × 2 inventory) | Chest minecart: "Missing items", both slots in red. Chest: "Too big for this grid / Needs: Crafting Table". Charcoal: "Not in this station / Needs: Furnace". Crafting table with 8 oak planks: enabled. |
@@ -130,7 +128,7 @@ On December 3, 2026, in "Codex dev" (GUI scale 4, 640 × 360 GUI pixels):
 
 Not tried in game yet:
 
-- the displays declared for the recipe book, a type's declared menu, and fluids: no machine mod in the instance, unit tests only;
+- the displays declared for the recipe book, a type's declared menu, and fluids: no machine mod in the test instance, unit tests only;
 - the "+" in a crafting table, on a remote server, and in a mod's menu;
 - the notes of `config/loi/info.json`;
 - a recipe bookmark dragged or removed with A, and a bookmarked recipe that disappeared;
