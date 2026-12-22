@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in LOI doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected, and what happened instead. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: loi
+    attributes:
+      label: LOI version
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: horizon
+    attributes:
+      label: Horizon Nightly
+      placeholder: "nightly-2026-12-20-c666da0"
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods installed
+      description: Especially the mod whose recipes show wrongly, if any.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The end of logs/latest.log, or a crash report (`horizon-launcher share-log` gives a link).
+      render: text
