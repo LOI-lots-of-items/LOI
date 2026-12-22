@@ -36,4 +36,4 @@ Exit status 0. The build holds `libmod_loi.dylib` (1265072 bytes, SHA-256 `1b5dc
 
 Unit tests: 38 passed (`cargo test`). `cargo clippy --all-targets`: no warning.
 
-In game: 1.0.0 was played on Horizon's developer build of 2026-12-03 (`8c40222`, Nightly 2026-12-03, not published for macOS), where the features listed in [dev.md](dev.md#verified-in-game) were checked; the source has not changed since, apart from the give mode wording. It has not been played yet on Nightly 2026-12-20.
+In game: 1.0.0 was played on Horizon's developer build of 2026-12-03 (`8c40222`, Nightly 2026-12-03, not published for macOS), where the features listed in [dev.md](dev.md#verified-in-game) were checked; the source has not changed since, apart from the give mode wording. On 2026-12-22 the same package was then played on Nightly 2026-12-20 (build `native-c666da0-57ec92d01e70`, launcher 0.2.111): the item list and bookmarks, the uses of stone (4 recipes per page), the settings popup, R on an inventory slot in a crafting table, and the "+", which moved 4 oak planks into the crafting table's grid with a crafting table as the result.

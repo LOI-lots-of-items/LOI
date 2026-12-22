@@ -109,7 +109,7 @@ For 1.0.0, at GUI scale 4 (640 × 360 GUI pixels):
 | Recipes and uses | Left click, R and U, on the list, the bookmarks and an inventory slot. |
 | Recipe window | Crafting, furnace and stonecutter tabs; workstations on the left; type and page arrows; furnace with flame, cooking time and XP; exactly 176 × 166 over the survival inventory, 195 × 166 over the creative inventory; a single recipe centred. |
 | Whole grid | Crafting table at the top left, sticky stick in the middle column, brewing stand in the two bottom rows, two shapeless stones at the top left. |
-| "+" button | Four planks go into the 2 × 2 grid, the crafting table comes out, the window closes. |
+| "+" button | Four planks go into the 2 × 2 grid, the crafting table comes out, the window closes. On Nightly 2026-12-20, in a crafting table: 4 oak planks in its grid, a crafting table as the result. |
 | Greyed "+" (2 × 2 inventory) | Chest minecart: "Missing items", both slots in red. Chest: "Too big for this grid / Needs: Crafting Table". Charcoal: "Not in this station / Needs: Furnace". Crafting table with 8 oak planks: enabled. |
 | Focused item | Uses of oak planks: the plank slots show only them; on hover, "Also accepts:" and the other planks, on two rotating pages. |
 | Furnace arrow | Grey, then white as cooking progresses. |
@@ -129,7 +129,7 @@ For 1.0.0, at GUI scale 4 (640 × 360 GUI pixels):
 Not tried in game yet:
 
 - the displays declared for the recipe book, a type's declared menu, and fluids: no machine mod in the test instance, unit tests only;
-- the "+" in a crafting table, on a remote server, and in a mod's menu;
+- the "+" on a remote server and in a mod's menu;
 - the notes of `config/loi/info.json`;
 - a recipe bookmark dragged or removed with A, and a bookmarked recipe that disappeared;
 - Shift + "+", the mouse wheel over the recipe window and over the tabs;
