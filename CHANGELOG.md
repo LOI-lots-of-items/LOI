@@ -13,3 +13,5 @@ First release of LOI (Lots of Items).
 - **Movable recipe window**, and a recipes-per-page setting.
 - **Mods supported without writing anything**: their recipes, the displays and workstations they declare for the recipe book, the "+" in their machines, the `c:hidden_from_recipe_viewers` tag, and the names of their recipe types for JEI or EMI.
 - English and French.
+
+Pinned to Horizon Nightly 2026-12-20 (`c666da0`) and Horizon Mixins `e59da90`; native build proof in [docs/VALIDATION.md](docs/VALIDATION.md).
