@@ -5,7 +5,7 @@ A recipe viewer for Horizon (Minecraft 26.3), in the spirit of JEI: every item i
 LOI is a native (Rust) mod for both the client and the server:
 
 - **on the client**, it is all you need to play;
-- **on the server**, it adds the world's data pack recipes and cheat mode for operators. Without it, the client shows the recipes of vanilla and content mods.
+- **on the server**, it adds the world's data pack recipes and give mode for operators. Without it, the client shows the recipes of vanilla and content mods.
 
 Other mods have nothing to do to be supported: see [Supported mods](#supported-mods).
 
@@ -19,6 +19,14 @@ horizon-launcher native-build --instance <INSTANCE>
 ```
 
 LOI is a native mod: the launcher compiles it on your computer, and its code runs with your rights. As for any native mod, its source is here to read first.
+
+## Privacy and network
+
+LOI opens no network connection of its own, starts no program and touches no file outside the game folder:
+
+- it writes only `config/loi/` (bookmarks, window position, your notes) and its settings in `horizon-mods/.horizon-mod-data/loi/`;
+- between a server and a client that both have LOI, it uses one game payload, `loi:can_give`, by which the server tells each player whether they may give themselves items;
+- in give mode outside creative, it sends the `/give` command as the player would type it, and the server checks it.
 
 ## In game
 
@@ -88,11 +96,13 @@ You can add your own notes in `config/loi/info.json`:
 }
 ```
 
-### Cheat mode
+### Give mode
 
 Like JEI's: clicking an item in the list or the bookmarks gives it to you. Left-click gives a stack; right-click, a single item.
 
-It works in creative mode, or with operator rights (those of `/give`) on a server that has LOI. Turn it on in the settings, or with **Ctrl + click** on the wrench, which turns red.
+It works in creative mode, or with operator rights (those of `/give`) on a server that has LOI. Turn it on in the settings, or with **Ctrl + click** on the wrench, which turns red. It is off by default.
+
+It can't give anything the server would refuse: in creative it gives as the creative inventory does, otherwise it sends the server's own `/give` command, which the server checks.
 
 ## Keys
 
@@ -114,7 +124,7 @@ In the **wrench**, right of the search field, and in Options > Mods > LOI:
 - max columns and rows of the lists (Shift-click: by 5);
 - recipes per page (Auto: the size of the open screen);
 - search under the window;
-- give items (cheat mode);
+- give items (creative or operator);
 - reset the moved recipe window.
 
 ## Files

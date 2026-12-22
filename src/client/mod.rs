@@ -347,7 +347,7 @@ impl Client {
         if press.dragging {
             drop_item(&mut state, host, press, screen.mouse);
         } else if press.in_lists && state.config.give_items && self.can_give(host) {
-            // JEI's cheat mode: left click gives a full stack, right click a single item.
+            // Give mode, as in JEI: left click gives a full stack, right click a single item.
             let count = if button == 0 { host.max_stack_size(press.item).unwrap_or(64).max(1) } else { 1 };
             state.pending.push(Pending::Give(press.item, count));
         } else if let Some(recipe) = recipe.filter(|_| button == 0) {
@@ -459,7 +459,7 @@ struct Ctx<'a> {
     now: u64,
     /// The player may give themselves items (creative mode or operator rights).
     can_give: bool,
-    /// They may, and cheat mode is on: a click on a listed item gives it.
+    /// They may, and give mode is on: a click on a listed item gives it.
     give: bool,
 }
 

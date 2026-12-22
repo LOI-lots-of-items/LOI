@@ -155,10 +155,10 @@ pub(super) fn draw_items(
     gui::icon_button(draw, ctx.skin, config_rect, Icon::Config, gui::inside(ctx.mouse, config_rect));
     let mut tip = vec![tr(host, "loi.settings", "Settings")];
     if ctx.give {
-        // Cheat mode tints the wrench red, as in JEI.
+        // Give mode tints the wrench red, as JEI does.
         let [x, y, w, h] = config_rect;
         draw.fill([x + 1.0, y + 1.0, w - 2.0, h - 2.0], 0x60FF_0000);
-        tip.push(tr(host, "loi.give.active", "Cheat mode: clicking an item gives it"));
+        tip.push(tr(host, "loi.give.active", "Give mode: clicking an item gives it"));
     }
     frame.config = Some(config_rect);
     frame.hit(config_rect, Target::Config, Tip::Lines(tip));

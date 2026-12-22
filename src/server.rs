@@ -1,4 +1,4 @@
-//! The server side of cheat mode: the client knows by itself whether its player is in creative,
+//! The server side of give mode: the client knows by itself whether its player is in creative,
 //! but not whether they have operator rights. The server tells it through a payload of ours
 //! (`loi:can_give`) whenever that changes. The payload is optional: a server without LOI
 //! accepts the client, which then only gives items in creative.

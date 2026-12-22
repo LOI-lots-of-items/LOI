@@ -33,7 +33,12 @@ pub(super) fn draw_settings(state: &mut State, draw: &mut dyn DrawContext, ctx: 
             Setting::CentredSearch,
             Setting::CentredSearch,
         ),
-        (tr(host, "loi.setting.give_items", "Give items (cheat mode)"), None, Setting::GiveItems, Setting::GiveItems),
+        (
+            tr(host, "loi.setting.give_items", "Give items (creative or operator)"),
+            None,
+            Setting::GiveItems,
+            Setting::GiveItems,
+        ),
         (tr(host, "loi.setting.window", "Recipe window"), None, Setting::ResetWindow, Setting::ResetWindow),
     ];
     let auto = tr(host, "loi.setting.auto", "Auto");

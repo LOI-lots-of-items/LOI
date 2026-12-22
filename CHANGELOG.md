@@ -9,7 +9,7 @@ First release of LOI (Lots of Items).
 - **"+" button** to fill the open grid, greyed out with the reason when it would do nothing; missing items turn red.
 - **Bookmarks** for items and recipes, by drag and drop, with A or with the star.
 - **Information** on how to get items that no recipe makes (copper golem, Nether star…), and player notes.
-- **Cheat mode** in creative or with operator rights.
+- **Give mode** in creative or with operator rights: clicking an item gives it, through the server's own `/give` check.
 - **Movable recipe window**, and a recipes-per-page setting.
 - **Mods supported without writing anything**: their recipes, the displays and workstations they declare for the recipe book, the "+" in their machines, the `c:hidden_from_recipe_viewers` tag, and the names of their recipe types for JEI or EMI.
 - English and French.

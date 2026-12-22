@@ -10,7 +10,7 @@ pub const MAX_COLUMNS: &str = "max_columns";
 pub const MAX_ROWS: &str = "max_rows";
 /// The search bar below the window when there is room.
 pub const CENTRED_SEARCH: &str = "centred_search";
-/// JEI's cheat mode: clicking an item in the list gives it, in creative or with operator
+/// Give mode: clicking an item in the list gives it, in creative or with operator
 /// rights.
 pub const GIVE_ITEMS: &str = "give_items";
 /// Recipes per page in the recipe window; 0: as many as the open screen can fit.

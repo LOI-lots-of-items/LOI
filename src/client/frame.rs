@@ -20,7 +20,7 @@ pub(super) enum Target {
     /// A panel's background: the click stops there.
     Block,
     /// An item (list, bookmark, recipe slot, workstation): left click shows its recipes, right
-    /// click its uses; in cheat mode, in the item list and bookmarks, gives a stack or just one.
+    /// click its uses; in give mode, in the item list and bookmarks, gives a stack or just one.
     Item(ItemKey),
     ItemsPage(bool),
     BookmarksPage(bool),

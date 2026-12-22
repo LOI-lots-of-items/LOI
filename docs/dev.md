@@ -57,7 +57,7 @@ Each frame keeps its clickable areas (`Frame`): the next frame's clicks refer to
 
 A key that LOI takes leaves no character behind: Ctrl + F focuses the search without typing an "f".
 
-Whatever writes to the game (the "+", cheat mode, questions to the server) waits for the next tick (`Pending`), the only time the client can write.
+Whatever writes to the game (the "+", give mode, questions to the server) waits for the next tick (`Pending`), the only time the client can write.
 
 The drawings use the JEI images the game ships (`horizon/jei/…`: buttons, arrows, wrench), otherwise Minecraft's. Windows and slots are drawn like Minecraft's.
 
@@ -94,7 +94,7 @@ The client rebuilds its database when joining a world, when the server's recipes
 | `src/window.rs` | Where the player moved the recipe window. |
 | `src/keys.rs` | Rebindable keys. |
 | `src/settings.rs` | Settings. |
-| `src/server.rs` | The server side of cheat mode. |
+| `src/server.rs` | The server side of give mode. |
 
 The submodules of `client` share its state and types (`use super::*`).
 
@@ -138,7 +138,7 @@ Not tried in game yet:
 
 ## Known limits
 
-- Stacks are sent without their components: potions, tipped arrows and enchanted books show as their base item. The NBT patch would have to be converted to item syntax. Cheat mode also gives the base item.
+- Stacks are sent without their components: potions, tipped arrows and enchanted books show as their base item. The NBT patch would have to be converted to item syntax. Give mode also gives the base item.
 - The brewing stand is not covered: vanilla does not describe it as data recipes.
 - In the creative inventory, R, U and A only work on LOI's items: the creative inventory has its own search, which these keys would disturb.
 - Bookmarks and the list share the same max columns and rows.

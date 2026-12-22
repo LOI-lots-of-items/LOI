@@ -8,7 +8,7 @@ pub(super) struct Press {
     pub(super) item: ItemKey,
     pub(super) button: i32,
     pub(super) start: [f32; 2],
-    /// In the item list or bookmarks: there, cheat mode gives the item.
+    /// In the item list or bookmarks: there, give mode gives the item.
     pub(super) in_lists: bool,
     /// The pressed bookmark (index into `State::bookmarks`).
     pub(super) bookmark: Option<usize>,
@@ -126,7 +126,7 @@ pub(super) fn press(
             let from = state.window_offset.unwrap_or([0.0; 2]);
             state.window_drag = Some((mouse, from));
         }
-        // Ctrl + click on the wrench toggles cheat mode, as in JEI.
+        // Ctrl + click on the wrench toggles give mode, as in JEI.
         Target::Config if button == 0 && modifiers & keys::CONTROL != 0 => {
             if can_give {
                 click_sound(host);
