@@ -6,7 +6,7 @@ Each version published on Horizon's registry is compiled into the exact Nightly 
 
 | | |
 | --- | --- |
-| Source | commit `a6569f0a332c1c9ecb0aecac5369deee7c5a0051` (`v1.0.0` is this commit plus this file) |
+| Source | commit `a6569f0a332c1c9ecb0aecac5369deee7c5a0051`; `v1.0.0` adds only files that are not packed (this file, the changelog, `SECURITY.md`, `CONTRIBUTING.md` and the GitHub templates) |
 | Package | `loi-1.0.0.hmod`, 98244 bytes, SHA-256 `2540a72eb4097c50eb7fa5999a6fbf41e3ab7675bebcc68b918ac8a3afd1fba6` (`cargo horizon-mod build`; `docs/` is not packed; rebuilding from the commit gives the same bytes) |
 | Horizon | Nightly 2026-12-20, build `c666da0ce8ba97d5542e9d321d40f9df10455e29` (`[native] horizon`) |
 | Horizon Mixins | `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` (`[native] mixins`) |
@@ -35,3 +35,5 @@ native-c666da0-57ec92d01e70 built and selected for its instance.
 Exit status 0. The build holds `libmod_loi.dylib` (1265072 bytes, SHA-256 `1b5dcdc1473917869a37330854f707f124e3e8bf54f22453b397a16eaf6f56bb`). The build log has no warning. LOI uses no mixins and declares no game internals.
 
 Unit tests: 38 passed (`cargo test`). `cargo clippy --all-targets`: no warning.
+
+In game: 1.0.0 was played on Horizon's developer build of 2026-12-03 (`8c40222`, Nightly 2026-12-03, not published for macOS), where the features listed in [dev.md](dev.md#verified-in-game) were checked; the source has not changed since, apart from the give mode wording. It has not been played yet on Nightly 2026-12-20.
