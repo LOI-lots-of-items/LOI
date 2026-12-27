@@ -6,7 +6,8 @@ authors = ["Uroko"]
 license = "MIT"
 # A native mod: Rust in src/, compiled by the launcher against the game build [native] pins.
 api = "0.2"
-side = "both"
+# "client": a "both" mod is refused by servers without it. The server hooks still run where LOI is installed.
+side = "client"
 capabilities = ["registries"]
 
 [native]
