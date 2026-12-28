@@ -15,6 +15,13 @@ pub const CENTRED_SEARCH: &str = "centred_search";
 pub const GIVE_ITEMS: &str = "give_items";
 /// Recipes per page in the recipe window; 0: as many as the open screen can fit.
 pub const RECIPES_PER_PAGE: &str = "recipes_per_page";
+/// The bookmarks' title and help text, while there are none.
+pub const BOOKMARK_HINT: &str = "bookmark_hint";
+/// The recipes seen are kept when the window closes, until the player leaves the world.
+pub const KEEP_HISTORY: &str = "keep_history";
+/// The search field completes with every past search that starts the same way, not only recalls
+/// the last one.
+pub const SMART_SEARCH: &str = "smart_search";
 
 /// The bounds of the columns and rows, and their default values.
 pub const COLUMNS: (u32, u32, u32) = (2, 30, 9);
@@ -42,6 +49,9 @@ pub fn register(r: &mut dyn Registrar) {
             1.0,
             PER_PAGE.2.into(),
         ),
+        SettingSpec::toggle(BOOKMARK_HINT, "loi.setting.bookmark_hint", true),
+        SettingSpec::toggle(KEEP_HISTORY, "loi.setting.keep_history", true),
+        SettingSpec::toggle(SMART_SEARCH, "loi.setting.smart_search", true),
     ];
     for spec in specs {
         // A refusal can only come from a typo here: the setting is missing, the mod still works.
@@ -58,6 +68,10 @@ pub struct Config {
     pub give_items: bool,
     /// 0: as many as the open screen can fit.
     pub recipes_per_page: u32,
+    /// The bookmarks' title and help text, while there are none.
+    pub bookmark_hint: bool,
+    pub keep_history: bool,
+    pub smart_search: bool,
 }
 
 impl Default for Config {
@@ -68,6 +82,9 @@ impl Default for Config {
             centred_search: false,
             give_items: false,
             recipes_per_page: PER_PAGE.2,
+            bookmark_hint: true,
+            keep_history: true,
+            smart_search: true,
         }
     }
 }
@@ -83,6 +100,9 @@ impl Config {
             centred_search: host.setting_bool(CENTRED_SEARCH).unwrap_or(false),
             give_items: host.setting_bool(GIVE_ITEMS).unwrap_or(false),
             recipes_per_page: number(RECIPES_PER_PAGE, PER_PAGE),
+            bookmark_hint: host.setting_bool(BOOKMARK_HINT).unwrap_or(true),
+            keep_history: host.setting_bool(KEEP_HISTORY).unwrap_or(true),
+            smart_search: host.setting_bool(SMART_SEARCH).unwrap_or(true),
         }
     }
 
@@ -94,5 +114,8 @@ impl Config {
         host.set_setting(MOD_ID, CENTRED_SEARCH, flag(self.centred_search));
         host.set_setting(MOD_ID, GIVE_ITEMS, flag(self.give_items));
         host.set_setting(MOD_ID, RECIPES_PER_PAGE, &self.recipes_per_page.to_string());
+        host.set_setting(MOD_ID, BOOKMARK_HINT, flag(self.bookmark_hint));
+        host.set_setting(MOD_ID, KEEP_HISTORY, flag(self.keep_history));
+        host.set_setting(MOD_ID, SMART_SEARCH, flag(self.smart_search));
     }
 }

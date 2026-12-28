@@ -21,8 +21,8 @@ use std::sync::{Mutex, MutexGuard};
 
 use mod_api::client::widgets::{Outcome, TextField, WidgetId, Widgets};
 use mod_api::{
-    ClientHost, DrawContext, ItemKey, ItemStack, MenuSlotKind, RecipeLayout, RecipeTransferResult, RecipeView,
-    ScreenView, SoundPlay, Text,
+    ClientHost, DrawContext, GuiEntity, GuiEntityLook, GuiEntityView, ItemKey, ItemStack, MenuSlotKind, RecipeLayout,
+    RecipeTransferResult, ScreenView, SoundPlay, Text,
 };
 
 use crate::bookmarks::{self, Saved};
@@ -30,10 +30,12 @@ use crate::gui::{self, Icon, Rect, SLOT, Skin};
 use crate::info;
 use crate::keys::{self, Action, Keys};
 use crate::kinds;
-use crate::recipes::{self, Db, Entry, Kind, Mode};
+use crate::loot::{Bonus, LEVELS, Source};
+use crate::recipes::{self, Db, Entry, Kind, LootRow, Mob, Mode};
 use crate::search::{Query, Searchable};
+use crate::searches::Searches;
 use crate::settings::{self, Config};
-use crate::shape::{self, Shape};
+use crate::shape::{self, Shape, Tone};
 use crate::transfer::{self, Station, Transfer};
 use crate::window;
 
@@ -57,6 +59,8 @@ const LINE_H: f32 = 10.0;
 const TEXT_HINT: u32 = 0xFFA0_A0A0;
 /// How far the cursor must move for a click to become a drag.
 const DRAG: f32 = 4.0;
+/// The most mobs, blocks and chests taken from a server.
+const LOOT_MAX: usize = 65_536;
 /// A key's character arrives right after the key itself.
 const SWALLOW_MS: u64 = 100;
 
@@ -79,6 +83,9 @@ struct State {
     dirty: bool,
     items: Vec<Item>,
     by_id: HashMap<String, ItemKey>,
+    /// What mobs and blocks drop, from the server; the parts received so far.
+    loot: Vec<Source>,
+    loot_parts: Vec<Source>,
     db: Db,
     query: String,
     /// The filtered list (indices into `items`).
@@ -90,16 +97,26 @@ struct State {
     bookmarks: Vec<Mark>,
     bookmarks_page: usize,
     view: Option<View>,
+    /// The pages seen before this one, and after it (once gone back).
     history: Vec<Focus>,
+    future: Vec<Focus>,
+    /// The length of the history when the window opened: Backspace stops there.
+    opened_at: usize,
+    /// The level of Looting or Fortune the drops are shown at.
+    level: usize,
     /// The panel is hidden (Ctrl + O).
     hidden: bool,
     settings_open: bool,
+    settings_tab: usize,
     /// The language of the indexed names (`language.code`): the index is rebuilt when it changes.
     language: Option<String>,
     config: Config,
     keys: Keys,
     ticks: u32,
     search: Option<Search>,
+    /// The search field had focus on the last frame.
+    typing: bool,
+    searches: Searches,
     frame: Frame,
     pending: Vec<Pending>,
     press: Option<Press>,
@@ -107,6 +124,8 @@ struct State {
     window_offset: Option<[f32; 2]>,
     /// The window drag: where it started, and the offset at that time.
     window_drag: Option<([f32; 2], [f32; 2])>,
+    /// It started on the title, and has not moved yet: a click.
+    title_pressed: bool,
     /// A drag just ended: the next frame brings the offset back to where the window actually
     /// sits on screen (it never leaves the screen) and saves it.
     window_settle: bool,
@@ -157,12 +176,13 @@ impl Client {
         self.state().dirty = true;
     }
 
-    /// Leaving the world: forget everything except the bookmarks.
+    /// Leaving the world: forget everything except the bookmarks and the past searches.
     pub fn clear(&self) {
         let mut state = self.state();
         let saved = state.saved.take();
         let window_offset = state.window_offset;
-        *state = State { saved, window_offset, ..State::default() };
+        let searches = std::mem::take(&mut state.searches);
+        *state = State { saved, window_offset, searches, ..State::default() };
         self.server_gives.store(false, Ordering::Relaxed);
         self.sync(&state);
     }
@@ -170,6 +190,24 @@ impl Client {
     /// What the server says about the player's rights (`server`).
     pub fn set_server_gives(&self, allowed: bool) {
         self.server_gives.store(allowed, Ordering::Relaxed);
+    }
+
+    /// What mobs and blocks drop, in parts (`server`).
+    pub fn receive_loot(&self, first: bool, last: bool, sources: Vec<Source>) {
+        let mut state = self.state();
+        if first {
+            state.loot_parts.clear();
+        }
+        // Far more than any set of mods has: a server that never stops sending is not followed.
+        if state.loot_parts.len() + sources.len() > LOOT_MAX {
+            state.loot_parts.clear();
+            return;
+        }
+        state.loot_parts.extend(sources);
+        if last {
+            state.loot = std::mem::take(&mut state.loot_parts);
+            state.dirty = true;
+        }
     }
 
     /// The player can give themselves items: in creative mode, or with the rights to `/give`.
@@ -204,6 +242,7 @@ impl Client {
         if let Some(search) = &mut state.search {
             search.widgets.set_focus(host, None);
         }
+        remember_search(&mut state, host);
         self.sync(&state);
     }
 
@@ -244,8 +283,8 @@ impl Client {
         let (items, by_id) = index_items(&*host);
         state.items = items;
         state.by_id = by_id;
-        state.db = Db::build(host);
-        close_window(&mut state);
+        state.db = Db::build(host, &state.loot);
+        forget_pages(&mut state);
         refilter(&mut state);
         if state.saved.is_none() {
             state.saved = Some(bookmarks::load(&*host));
@@ -253,6 +292,7 @@ impl Client {
         if state.window_offset.is_none() {
             state.window_offset = Some(window::load(&*host));
         }
+        state.searches.load(&*host);
         resolve_bookmarks(&mut state);
         self.sync(&state);
     }
@@ -277,6 +317,9 @@ impl Client {
             now: host.millis(),
             can_give,
             give: can_give && state.config.give_items,
+            level: state.level,
+            book: state.by_id.get("minecraft:enchanted_book").copied(),
+            shears: state.by_id.get("minecraft:shears").copied(),
         };
         let exclusions = host.screen_exclusion();
         let window = screen.rect;
@@ -297,6 +340,7 @@ impl Client {
         if moved {
             draw_window(state, draw, &ctx, screen, &station);
         }
+        remember_search(state, host);
         if !state.hidden && state.settings_open {
             draw_settings(state, draw, &ctx);
         }
@@ -314,6 +358,10 @@ impl Client {
             Tip::Lines(lines) => gui::text_tooltip(draw, &lines, ctx.mouse),
             Tip::Recipe(recipe) => draw_preview(state, draw, &ctx, recipe),
             Tip::Slot(item, others) => draw_slot_tooltip(draw, &ctx, item, &others),
+            Tip::Drop(item, lines) => {
+                let lines: Vec<Text> = lines.iter().map(|line| gui::styled(line, "gray", false)).collect();
+                gui::item_tooltip(draw, host, item, &lines, ctx.mouse);
+            }
         }
         self.own_tooltip.store(false, Ordering::Relaxed);
     }
@@ -336,6 +384,15 @@ impl Client {
         if button == 0 && state.window_drag.take().is_some() {
             // The release may come before the frame that shows the last movement: the offset is
             // the drag's own, and the next frame brings it back on screen.
+            if std::mem::take(&mut state.title_pressed) {
+                let kind = state.view.as_ref().and_then(|view| view.groups.get(view.focus.tab)).map(|(kind, _)| *kind);
+                if let Some(kind) = kind {
+                    click_sound(host);
+                    show(&mut state, Subject::Kind(kind));
+                }
+                self.sync(&state);
+                return true;
+            }
             if let Some(offset) = state.window_offset {
                 window::save(host, offset);
             }
@@ -352,7 +409,7 @@ impl Client {
             state.pending.push(Pending::Give(press.item, count));
         } else if let Some(recipe) = recipe.filter(|_| button == 0) {
             // A recipe bookmark opens just that recipe.
-            open_recipe(&mut state, press.item, recipe);
+            show(&mut state, Subject::Recipe(press.item, recipe));
         } else {
             open(&mut state, press.item, if button == 0 { Mode::Recipes } else { Mode::Uses });
         }
@@ -368,6 +425,11 @@ impl Client {
             return true;
         }
         if let Some((start, from)) = state.window_drag.filter(|_| button == 0) {
+            let [dx, dy] = [screen.mouse[0] - start[0], screen.mouse[1] - start[1]];
+            state.title_pressed &= dx * dx + dy * dy <= DRAG * DRAG;
+            if state.title_pressed {
+                return true;
+            }
             let offset = [from[0] + screen.mouse[0] - start[0], from[1] + screen.mouse[1] - start[1]];
             state.window_offset = Some(offset.map(f32::round));
             return true;
@@ -444,6 +506,7 @@ impl Client {
         let Some(search) = state.search.as_mut().filter(|s| s.focused()) else { return covered };
         if let Outcome::Changed(_) = search.widgets.char_typed(host, c) {
             let query = search.value();
+            state.searches.typed();
             set_query(state, query);
         }
         true
@@ -461,6 +524,11 @@ struct Ctx<'a> {
     can_give: bool,
     /// They may, and give mode is on: a click on a listed item gives it.
     give: bool,
+    /// The level of Looting or Fortune the drops are shown at.
+    level: usize,
+    /// The enchanted book, which stands for an enchantment, and the shears, to say not to use them.
+    book: Option<ItemKey>,
+    shears: Option<ItemKey>,
 }
 
 /// The tag for items that recipe viewers do not list (technical items), a convention shared by
@@ -496,6 +564,15 @@ fn refilter(state: &mut State) {
     } else {
         state.items.iter().enumerate().filter(|(_, item)| query.matches(&item.search)).map(|(i, _)| i).collect()
     };
+}
+
+/// Once the search field is left, its search joins the past ones, if it found something.
+fn remember_search(state: &mut State, host: &dyn ClientHost) {
+    let typing = state.search.as_ref().is_some_and(Search::focused);
+    if state.typing && !typing && !state.filtered.is_empty() && state.searches.remember(&state.query) {
+        state.searches.save(host);
+    }
+    state.typing = typing;
 }
 
 fn set_query(state: &mut State, query: String) {

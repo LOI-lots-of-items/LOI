@@ -4,7 +4,11 @@
 //! LOI draws its own panel on the screen (`screen_render_post`) and takes the clicks, scroll
 //! and keys aimed at it (`screen_*_pre`). On the server side, it has every recipe sent to the
 //! players (`datapack_sync`), including those of the world's data packs and of mod machines, and
-//! tells each player whether they may give themselves items (`server`).
+//! tells each player what mobs and blocks drop, and whether they may give themselves items
+//! (`server`).
+//!
+//! What no recipe describes has its own tabs: what mobs and blocks drop (`loot`), and what using
+//! an item on a block does (`interactions`: waxing copper, stripping logs...).
 //!
 //! Other mods write nothing for LOI: it reads their recipes, the displays they declare for the
 //! recipe book, and their language files (`docs/mods.md`).
@@ -14,11 +18,17 @@ mod client;
 mod displays;
 mod gui;
 mod info;
+mod interactions;
 mod keys;
 mod kinds;
+#[cfg(test)]
+mod lang_tests;
 mod layout;
+mod loot;
+mod mobs;
 mod recipes;
 mod search;
+mod searches;
 mod server;
 mod settings;
 mod shape;
@@ -29,11 +39,12 @@ use std::sync::Arc;
 
 use mod_api::{
     ClientHost, ClientPlayerLoggingInEvent, ClientPlayerLoggingOutEvent, ClientResourcesReloadedEvent,
-    ClientTickPostEvent, DatapackSyncEvent, Flow, Hooks, PlayerLoggedInEvent, PlayerLoggedOutEvent,
-    RecipesReceivedEvent, Registrar, RegistrationContext, RenderTooltipPreEvent, ScreenCharTypedPreEvent,
-    ScreenClosingEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent,
-    ScreenMouseDraggedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, ServerTickEvent,
-    ServerTickPhase, SettingChangedEvent,
+    ClientTickPostEvent, DataLoadContext, DatapackSyncEvent, Flow, Hooks, LootTableLoadEvent, LootTablesAllLoadedEvent,
+    PlayerLoggedInEvent, PlayerLoggedOutEvent, RecipesReceivedEvent, Registrar, RegistrationContext,
+    RenderTooltipPreEvent, ScreenCharTypedPreEvent, ScreenClosingEvent, ScreenKeyPressedPreEvent,
+    ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent, ScreenMouseDraggedPreEvent,
+    ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, ServerTickEvent, ServerTickPhase,
+    SettingChangedEvent,
 };
 
 use crate::client::Client;
@@ -72,6 +83,14 @@ impl Hooks for Loi {
 
     fn player_logged_out(&self, _: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
         self.server.forget(event.player);
+    }
+
+    fn loot_table_load(&self, _: &dyn DataLoadContext, event: &mut LootTableLoadEvent<'_>) {
+        self.server.table(event.id, event.table);
+    }
+
+    fn loot_tables_all_loaded(&self, _: &mut dyn ServerHost, _: &mut LootTablesAllLoadedEvent) {
+        self.server.tables_loaded();
     }
 
     /// The server sends each player the recipes of every type, not only those of the recipe

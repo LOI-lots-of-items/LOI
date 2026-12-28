@@ -16,6 +16,25 @@ use mod_api::{ClientHost, ConfigPath};
 pub const KIND: &str = "loi:information";
 const FILE: &str = "loi/info.json";
 
+/// The items whose text only says what a picture shows, once the server sent its loot tables: the
+/// mob, the chests, or the block to use an item on.
+pub const PICTURED: &[&str] = &[
+    "minecraft:blaze_rod",
+    "minecraft:echo_shard",
+    "minecraft:enchanted_golden_apple",
+    "minecraft:ender_pearl",
+    "minecraft:ghast_tear",
+    "minecraft:heart_of_the_sea",
+    "minecraft:heavy_core",
+    "minecraft:honeycomb",
+    "minecraft:nautilus_shell",
+    "minecraft:shulker_shell",
+    "minecraft:sniffer_egg",
+    "minecraft:totem_of_undying",
+    "minecraft:trident",
+    "minecraft:wither_skeleton_skull",
+];
+
 /// The lang key of an item's information.
 pub fn lang_key(id: &str) -> String {
     format!("loi.info.{}", id.replacen(':', ".", 1))

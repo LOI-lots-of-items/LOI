@@ -10,6 +10,8 @@
 //! - the display its mod declares for the recipe book (`displays`);
 //! - its ingredients and results, when the game provides them (crafting table, furnaces);
 //! - otherwise its file, under the key names mods usually use (`layout::generic`).
+//!
+//! What no recipe describes (`world`) comes after them, in tabs of its own.
 
 use std::collections::{HashMap, HashSet};
 
@@ -23,6 +25,13 @@ use crate::displays::{self, Leaf};
 use crate::info;
 use crate::kinds;
 use crate::layout::{self, Grid};
+use crate::loot::Source;
+
+mod world;
+
+#[cfg(test)]
+pub use self::world::Ban;
+pub use self::world::{LootPage, LootRow, Mob, bonus_name, roman};
 
 /// The most stacks a slot cycles through (the game's limit).
 const CYCLE: usize = 64;
@@ -59,6 +68,8 @@ pub struct Entry {
     pub view: RecipeView,
     /// Its recipe type (index into `Db::kinds`).
     pub kind: u16,
+    /// What a mob or a block drops: its picture and texts, beside the slots of `view`.
+    pub loot: Option<LootPage>,
 }
 
 /// A recipe type and its recipes.
@@ -98,7 +109,8 @@ pub enum Mode {
 }
 
 impl Db {
-    pub fn build(host: &mut dyn ClientHost) -> Self {
+    /// `loot` is what the server says mobs and blocks drop.
+    pub fn build(host: &mut dyn ClientHost, loot: &[Source]) -> Self {
         // "0,1 XP" in French, "0.1 XP" in English.
         let decimal = host.translate("loi.decimal").unwrap_or_else(|| ".".to_owned());
         let mut kinds_ids: Vec<String> = host.recipe_types().iter().cloned().collect();
@@ -150,7 +162,7 @@ impl Db {
                 }
                 kind.recipes.push(index);
                 db.by_id.insert(recipe.id.clone(), index);
-                db.entries.push(Entry { id: recipe.id.clone(), view, kind: kind_index });
+                db.entries.push(Entry { id: recipe.id.clone(), view, kind: kind_index, loot: None });
             }
             if kind.recipes.is_empty() {
                 continue;
@@ -165,36 +177,10 @@ impl Db {
             }
             db.kinds.push(kind);
         }
+        db.add_loot(host, &ids, loot);
+        db.add_interactions(host, &ids);
         db.add_information(host, &ids);
         db
-    }
-
-    /// The "Information" tab: how to obtain the items that have such text (`info`). Each one
-    /// gets an entry: a single slot, with its text as the note. It is the last tab of its recipes.
-    fn add_information(&mut self, host: &dyn ClientHost, ids: &Ids) {
-        let notes = info::notes(host);
-        let kind_index = self.kinds.len() as u16;
-        let mut kind = Kind {
-            id: info::KIND.to_owned(),
-            icon: ids.key("minecraft:book"),
-            catalysts: Vec::new(),
-            menu: None,
-            recipes: Vec::new(),
-        };
-        let mut items: Vec<(String, ItemKey)> = ids.keys.iter().map(|(id, key)| (id.clone(), *key)).collect();
-        items.sort_by(|a, b| a.0.cmp(&b.0));
-        for (id, key) in items {
-            let Some(text) = info::text(host.translate(&info::lang_key(&id)), notes.get(&id)) else { continue };
-            let index = self.entries.len() as u32;
-            let mut view = RecipeView::new(RecipeLayout::Single, vec![vec![stack(key, 1)]], Vec::new());
-            view.note = text;
-            self.by_output.entry(key).or_default().push((kind_index, index));
-            kind.recipes.push(index);
-            self.entries.push(Entry { id: format!("{}/{id}", info::KIND), view, kind: kind_index });
-        }
-        if !kind.recipes.is_empty() {
-            self.kinds.push(kind);
-        }
     }
 
     /// The recipe with this id, if this world has one.

@@ -31,6 +31,13 @@ impl Search {
     pub(super) fn focused(&self) -> bool {
         self.widgets.focused() == Some(self.id)
     }
+
+    /// The cursor is at the end of the text, with nothing selected.
+    pub(super) fn at_end(&self) -> bool {
+        self.widgets.text_field(self.id).is_some_and(|field| {
+            field.edit.cursor == field.edit.highlight && field.edit.cursor == field.value().chars().count()
+        })
+    }
 }
 
 /// An item slot: the item, the highlight under the cursor, and its click area (`cell`).
@@ -121,6 +128,7 @@ pub(super) fn draw_items(
     let pages = state.filtered.len().div_ceil(per_page).max(1);
     state.items_page = state.items_page.min(pages - 1);
 
+    let completion = state.searches.completion(&state.query, state.config.smart_search);
     let State { frame, items, filtered, search, query, .. } = state;
     let area = [gx, MARGIN, gw, top - MARGIN + rows as f32 * SLOT];
     frame.items = Some(area);
@@ -146,7 +154,8 @@ pub(super) fn draw_items(
     let field = search.field();
     field.rect = search_rect;
     field.text_color = if not_found { TEXT_NOT_FOUND } else { TEXT_FIELD };
-    field.suggestion = (field.value().is_empty() && !focused).then_some(hint);
+    // In gray: what the field is for, or the past search that what is typed seems to begin.
+    field.suggestion = if focused { completion } else { field.value().is_empty().then_some(hint) };
     field.message = tr(host, "loi.search", "Search");
     let _ = search.widgets.draw(draw, host, ctx.mouse);
     frame.search = Some(search_rect);
@@ -180,7 +189,9 @@ pub(super) fn draw_bookmarks(state: &mut State, draw: &mut dyn DrawContext, ctx:
         draw.fill(zone, color);
     }
     if state.bookmarks.is_empty() {
-        draw_bookmark_hint(state, ctx.host, draw, [gx, top, gw]);
+        if state.config.bookmark_hint {
+            draw_bookmark_hint(state, ctx.host, draw, [gx, top, gw]);
+        }
         return;
     }
     let cells = grid_cells(gx, top, columns, rows, exclusions);

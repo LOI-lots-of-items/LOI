@@ -9,6 +9,9 @@ pub(super) enum Setting {
     Rows(i32),
     CentredSearch,
     GiveItems,
+    BookmarkHint,
+    KeepHistory,
+    SmartSearch,
     PerPage(i32),
     /// Moves the recipe window back to its home position.
     ResetWindow,
@@ -35,8 +38,15 @@ pub(super) enum Target {
     Bookmark(usize),
     Config,
     Setting(Setting),
+    /// A tab of the settings window.
+    SettingsTab(usize),
     /// The top of the recipe window: dragging it moves the window.
     MoveWindow,
+    /// The name of the recipe type: it moves the window too, and a click shows the whole type.
+    Title,
+    /// The level of Looting or Fortune the drops are shown at: the next one, or the one before
+    /// with a right click.
+    Level,
 }
 
 #[derive(Clone)]
@@ -48,6 +58,8 @@ pub(super) enum Tip {
     Recipe(u32),
     /// A recipe slot that accepts several items: the one shown, and the others.
     Slot(ItemKey, Vec<ItemKey>),
+    /// An item, and lines of ours under its own: how a mob or a block gives it.
+    Drop(ItemKey, Vec<String>),
 }
 
 pub(super) struct Hit {
