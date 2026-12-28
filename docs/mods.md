@@ -46,6 +46,10 @@ A recipe is drawn from, in order:
 
    One input gives a "one input → outputs" recipe; several are laid out three per row. At most four outputs, and eight fluids on each side.
 
+### Loot
+
+The loot tables of your mobs (`loot_table/entities/<mob>.json`) and blocks (`loot_table/blocks/<block>.json`) fill the **Mob loot** and **Block drops** tabs; `loot_table/chests/…` and `loot_table/archaeology/…` fill **Chest loot** and **Archaeology**, titled by the lang key `loi.place.<namespace>.<path>` (`/` written as `.`), or by the end of their path. A mob is drawn with its own renderer, and the uses of its egg show its loot when the egg is named `<mob>_spawn_egg`. A block that simply drops itself is left out.
+
 ### Workstations
 
 They are a type's tab icon, the column on the left of the recipe window, and a workstation's "uses" (every recipe of its type). For a mod's type, LOI takes:

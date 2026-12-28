@@ -28,6 +28,11 @@ pub fn is_cooking(kind: &str) -> bool {
     matches!(kind, "minecraft:smelting" | "minecraft:blasting" | "minecraft:smoking" | "minecraft:campfire_cooking")
 }
 
+/// The types that no menu makes, hence without a "+" button.
+pub fn is_by_hand(kind: &str) -> bool {
+    kind == crate::interactions::KIND || crate::loot::Origin::ALL.iter().any(|origin| origin.kind() == kind)
+}
+
 /// `mymod:ore_crusher` → "Ore crusher", when neither the game nor the mod gives a name.
 pub fn pretty(kind: &str) -> String {
     let path = kind.split_once(':').map_or(kind, |(_, path)| path);

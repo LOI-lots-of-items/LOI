@@ -79,11 +79,35 @@ pub fn tab(draw: &mut dyn DrawContext, rect: Rect, selected: bool) {
 
 /// A sunken slot of `size` pixels (18 for a slot, 26 for a result).
 pub fn slot(draw: &mut dyn DrawContext, x: f32, y: f32, size: f32) {
-    draw.fill([x, y, size, size], SLOT_BODY);
-    draw.fill([x, y, size - 1.0, 1.0], SLOT_SHADOW);
-    draw.fill([x, y, 1.0, size - 1.0], SLOT_SHADOW);
-    draw.fill([x + 1.0, y + size - 1.0, size - 1.0, 1.0], LIGHT);
-    draw.fill([x + size - 1.0, y + 1.0, 1.0, size - 1.0], LIGHT);
+    well(draw, [x, y, size, size]);
+}
+
+/// A sunken frame, like a slot of any size.
+pub fn well(draw: &mut dyn DrawContext, [x, y, w, h]: Rect) {
+    draw.fill([x, y, w, h], SLOT_BODY);
+    draw.fill([x, y, w - 1.0, 1.0], SLOT_SHADOW);
+    draw.fill([x, y, 1.0, h - 1.0], SLOT_SHADOW);
+    draw.fill([x + 1.0, y + h - 1.0, w - 1.0, 1.0], LIGHT);
+    draw.fill([x + w - 1.0, y + 1.0, 1.0, h - 1.0], LIGHT);
+}
+
+/// A one-pixel frame around `rect`, inside it.
+pub fn outline(draw: &mut dyn DrawContext, [x, y, w, h]: Rect, color: u32) {
+    draw.fill([x, y, w, 1.0], color);
+    draw.fill([x, y + h - 1.0, w, 1.0], color);
+    draw.fill([x, y + 1.0, 1.0, h - 2.0], color);
+    draw.fill([x + w - 1.0, y + 1.0, 1.0, h - 2.0], color);
+}
+
+/// A red cross over a picture of `size` pixels.
+pub fn cross(draw: &mut dyn DrawContext, [x, y]: [f32; 2], size: f32) {
+    const RED: u32 = 0xFFD0_1818;
+    let last = size - 2.0;
+    for i in 0..size as i32 {
+        let i = i as f32;
+        draw.fill([x + i.min(last), y + i, 2.0, 1.0], RED);
+        draw.fill([x + (last - i).max(0.0), y + i, 2.0, 1.0], RED);
+    }
 }
 
 /// The overlay of a hovered slot, drawn over the item.

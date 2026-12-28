@@ -26,6 +26,9 @@ pub(super) fn change_setting(state: &mut State, host: &dyn ClientHost, setting: 
         Setting::Rows(delta) => config.max_rows = bounded(config.max_rows, delta, settings::ROWS),
         Setting::CentredSearch => config.centred_search = !config.centred_search,
         Setting::GiveItems => config.give_items = !config.give_items,
+        Setting::BookmarkHint => config.bookmark_hint = !config.bookmark_hint,
+        Setting::KeepHistory => config.keep_history = !config.keep_history,
+        Setting::SmartSearch => config.smart_search = !config.smart_search,
         Setting::PerPage(delta) => {
             config.recipes_per_page = bounded(config.recipes_per_page, delta, settings::PER_PAGE)
         }
@@ -122,9 +125,22 @@ pub(super) fn press(
             state.pending.push(Pending::Transfer(state.db.entries[recipe as usize].id.clone(), shift));
             close_window(state);
         }
-        Target::MoveWindow if button == 0 => {
+        // The title acts on release, or becomes a drag of the window.
+        Target::MoveWindow | Target::Title if button == 0 => {
             let from = state.window_offset.unwrap_or([0.0; 2]);
             state.window_drag = Some((mouse, from));
+            state.title_pressed = target == Target::Title;
+        }
+        Target::Level if button == 0 || button == 1 => {
+            click_sound(host);
+            state.level = step(state.level, LEVELS, button == 0);
+            if let Some(view) = &mut state.view {
+                view.layout = None;
+            }
+        }
+        Target::SettingsTab(tab) if button == 0 => {
+            click_sound(host);
+            state.settings_tab = tab;
         }
         // Ctrl + click on the wrench toggles give mode, as in JEI.
         Target::Config if button == 0 && modifiers & keys::CONTROL != 0 => {
@@ -142,9 +158,23 @@ pub(super) fn press(
             click_sound(host);
             change_setting(state, host, setting, shift);
         }
-        Target::Transfer(_) | Target::BookmarkRecipe(_) | Target::Config | Target::Setting(_) | Target::MoveWindow => {}
+        Target::Transfer(_)
+        | Target::BookmarkRecipe(_)
+        | Target::Config
+        | Target::Setting(_)
+        | Target::SettingsTab(_)
+        | Target::MoveWindow
+        | Target::Title
+        | Target::Level => {}
     }
     true
+}
+
+/// The arrows are free on this screen: no text field of its own needs them (the creative
+/// inventory's search, the anvil's name, perhaps a mod's menu).
+fn takes_arrows(screen: &ScreenView<'_>) -> bool {
+    screen.id == "inventory"
+        && screen.menu.is_none_or(|menu| menu.starts_with("minecraft:") && menu != "minecraft:anvil")
 }
 
 pub(super) fn key_press(
@@ -156,17 +186,34 @@ pub(super) fn key_press(
     repeat: bool,
 ) -> bool {
     // The search field has focus: every key goes to it (E does not close the inventory).
+    let action = state.keys.action(key, modifiers);
     if let Some(search) = state.search.as_mut().filter(|s| s.focused()) {
-        if matches!(key, "key.keyboard.escape" | "key.keyboard.enter" | "key.keyboard.keypad.enter") {
+        let typed = search.value();
+        let smart = state.config.smart_search;
+        // An older search (Up), a newer one (Down), or the end of the one shown in gray (Tab, or
+        // Right at the end of the text).
+        let accepts = key == "key.keyboard.tab" || (key == "key.keyboard.right" && search.at_end());
+        let recalled = match action {
+            Some(Action::OlderSearch) => Some(state.searches.recall(&typed, true, smart)),
+            Some(Action::NewerSearch) => Some(state.searches.recall(&typed, false, smart)),
+            _ if accepts => state.searches.completion(&typed, smart).map(|end| Some(typed + &end)),
+            _ => None,
+        };
+        if let Some(recalled) = recalled {
+            if let Some(text) = recalled {
+                search.field().set_value(&text);
+                set_query(state, text);
+            }
+        } else if matches!(key, "key.keyboard.escape" | "key.keyboard.enter" | "key.keyboard.keypad.enter") {
             search.widgets.set_focus(host, None);
         } else if let Outcome::Changed(_) = search.widgets.key_pressed(host, key, modifiers) {
             let query = search.value();
+            state.searches.typed();
             set_query(state, query);
         }
         return true;
     }
     let window_open = state.view.is_some();
-    let action = state.keys.action(key, modifiers);
     if action == Some(Action::Toggle) {
         if !repeat {
             state.hidden = !state.hidden;
@@ -187,6 +234,13 @@ pub(super) fn key_press(
             back(state);
             return true;
         }
+        if matches!(action, Some(Action::PreviousRecipe | Action::NextRecipe)) {
+            travel(state, action == Some(Action::PreviousRecipe));
+            return true;
+        }
+    } else if action == Some(Action::PreviousRecipe) && !state.hidden && takes_arrows(screen) && travel(state, true) {
+        // The window closed by mistake, or after a "+", comes back.
+        return true;
     }
     match action {
         Some(Action::FocusSearch) if !state.hidden && state.frame.search.is_some() => {
@@ -215,7 +269,7 @@ pub(super) fn key_press(
                 match (action, mark) {
                     // On a recipe bookmark, R opens that recipe; A removes any bookmark.
                     (Action::ShowRecipes, Some(Mark { recipe: Some(recipe), .. })) => {
-                        open_recipe(state, item, recipe);
+                        show(state, Subject::Recipe(item, recipe));
                     }
                     (Action::ShowRecipes, _) => {
                         open(state, item, Mode::Recipes);

@@ -38,7 +38,7 @@ horizon-ctl --socket <SOCKET> open-inventory
 horizon-ctl --socket <SOCKET> screenshot shot.png
 ```
 
-- LOI keeps its data in the instance: `config/loi/` (bookmarks, window position, player notes) and `horizon-mods/.horizon-mod-data/loi/` (settings). Back them up before a test and put them back after.
+- LOI keeps its data in the instance: `config/loi/` (bookmarks, past searches, window position, player notes) and `horizon-mods/.horizon-mod-data/loi/` (settings). Back them up before a test and put them back after.
 - Prefer a creative world, and leave it in creative: a survival world left at night may kill the player before the next test.
 - LOI's panel is not in `ui`: aim at GUI coordinates (`click-at`, `drag-at`, `scroll-at X Y 0` to hover). A slot is 18 GUI pixels.
 - The search field takes every key while it has focus: Escape or a click elsewhere takes it back.
@@ -64,9 +64,10 @@ The drawings use the JEI images the game ships (`horizon/jei/…`: buttons, arro
 On the server:
 
 - `datapack_sync` asks for **every** recipe type to be sent to the player: the client sees the world's data packs and the mods' machines;
-- the server rereads the players' operator rights every second and sends them when they change, through an optional payload (`loi:can_give`). A server without LOI accepts the client, which then gives items in creative mode only.
+- the server rereads the players' operator rights every second and sends them when they change, through an optional payload (`loi:can_give`). A server without LOI accepts the client, which then gives items in creative mode only;
+- `loot_table_load` hears every loot table with the changes of data packs and of the mods before LOI; once they are all loaded, `loot::read` boils them down to what each mob, block, chest… gives at each level of Looting or Fortune, sent to each player in parts (`loi:loot`), and again after `/reload`. The client never has loot tables: on a server without LOI, these tabs do not exist.
 
-The client rebuilds its database when joining a world, when the server's recipes arrive (`recipes_received`), when resources reload and when the language changes.
+The client rebuilds its database when joining a world, when the server's recipes arrive (`recipes_received`) or its loot, when resources reload and when the language changes.
 
 | File | Role |
 | --- | --- |
@@ -82,6 +83,7 @@ The client rebuilds its database when joining a world, when the server's recipes
 | `src/client/settings_popup.rs` | The settings popup. |
 | `src/client/station.rs` | The "+" in the open screen. |
 | `src/recipes.rs` | The recipe database: each recipe laid out once, "makes X", "uses X" and "by type" indexes. |
+| `src/recipes/world.rs` | The tabs LOI fills itself: loot, world interactions, information. |
 | `src/displays.rs` | The displays mods declare for the recipe book (pure code, tested). |
 | `src/layout.rs` | Reading recipe files: a `pattern`'s grid, the inputs, outputs and fluids of a mod's recipe (pure code, tested). |
 | `src/shape.rs` | Where a recipe's slots, arrow and results go (pure code, tested). |
@@ -89,12 +91,17 @@ The client rebuilds its database when joining a world, when the server's recipes
 | `src/kinds.rs` | Tab order, vanilla workstations, recipe type names. |
 | `src/gui.rs` | Basic drawing: windows, slots, buttons, arrow, tooltips. |
 | `src/search.rs` | The search query (pure code, tested). |
+| `src/searches.rs` | The past searches: recall and completion (pure code, tested). |
 | `src/info.rs` | Item information: lang keys and player notes. |
+| `src/loot.rs` | Reading loot tables: how many, how often, what it takes (pure code, tested; `survey` prints what the game's own tables become). |
+| `src/mobs.rs` | How large each mob looks, to frame its picture (pure code, tested). |
+| `src/lang_tests.rs` | Tests: every text exists in every language, every key of the code has a text. |
+| `src/interactions.rs` | Interactions in the world: waxing, scraping, oxidation, stripping, paths, farmland (pure code, tested). |
 | `src/bookmarks.rs` | Reading and writing the bookmarks. |
 | `src/window.rs` | Where the player moved the recipe window. |
 | `src/keys.rs` | Rebindable keys. |
 | `src/settings.rs` | Settings. |
-| `src/server.rs` | The server side of give mode. |
+| `src/server.rs` | The server side: operator rights and loot, sent to the players. |
 
 The submodules of `client` share its state and types (`use super::*`).
 
@@ -126,7 +133,20 @@ For 1.0.0, at GUI scale 4 (640 × 360 GUI pixels):
 | Creative inventory | The list, bookmarks and giving work there. |
 | French | Titles, settings, tooltips, bookmark hint. |
 
+For 1.1.0, on Nightly 2026-12-28 (builds 0ee5716, then a397cae):
+
+| Feature | Result |
+| --- | --- |
+| Server without LOI | `play.playhorizon.dev` accepts the player; give mode gives nothing there, without operator rights. |
+| World interaction | Copper and honeycomb: the recipe over its note. |
+| Mob loot | The mobs drawn, turned to the cursor, whole in their frames; counts, chances, needs. |
+| Block drops | Leaves and lapis ore: the tool, the arrow, the enchantment to use or to avoid; the book button through the levels of Fortune. |
+| Whole tab | A click on "Mob loot": all the mobs, page after page. |
+| Past searches | Kept after quitting the game. |
+
 Not tried in game yet:
+
+- the loot tabs on a dedicated server that has LOI, and the loot tables of mods;
 
 - the displays declared for the recipe book, a type's declared menu, and fluids: no machine mod in the test instance, unit tests only;
 - the "+" on a remote server and in a mod's menu;
@@ -145,3 +165,4 @@ Not tried in game yet:
 - The JEI images come from the game (`horizon/jei/…`), not from a guaranteed API: without them, LOI falls back to Minecraft's buttons.
 - A key's displayed name follows the keyboard layout only once the game has learned it, after that key has been pressed.
 - Fluid tags are not read in mods' recipe files.
+- The most a drop can give is exact, the average is not shown; for chests, the count is that of a stack, not of the whole chest. What a condition says beyond the known ones shows as "Special condition". A table that a mod changes after LOI heard it, or drops added in code (`loot_drops`), are not seen. The Wither's star and what a drowned holds, which the game drops without a table, are written in `loot::coded`.

@@ -16,6 +16,10 @@ const FOOTER: f32 = 6.0;
 const SPACING: f32 = 4.0;
 /// The star and the "+" button, side by side at the bottom right of a recipe.
 const BUTTONS: f32 = 2.0 * PLUS + 2.0;
+/// The gap between a recipe and its buttons.
+const BESIDE: f32 = 4.0;
+/// The button for the level of Looting or Fortune.
+const LEVEL: f32 = 30.0;
 /// The workstation panel, to the left of the window.
 const CATALYSTS: f32 = 26.0;
 /// The top of an Information page's text, below the item slot.
@@ -37,6 +41,7 @@ pub(super) fn draw_window(
     let wanted = state.config.recipes_per_page;
     let moved = moved(state);
     let offset = state.window_offset.unwrap_or([0.0; 2]);
+    let level = state.level;
     let State { view, db, frame, bookmarks, visible, server_checks, window_offset, window_settle, .. } = state;
     let view = view.as_mut()?;
     let tab = view.focus.tab.min(view.groups.len().checked_sub(1)?);
@@ -45,44 +50,55 @@ pub(super) fn draw_window(
     let kind = &db.kinds[*kind_index as usize];
     if view.layout.is_none() {
         let measure = |text: &str| draw.text_width(text);
+        let focus = view.focus.item();
         let tabs: Vec<Shapes> = view
             .groups
             .iter()
             .map(|(kind, recipes)| {
                 // Information text does not count toward the width: it wraps.
-                let is_info = db.kinds[*kind as usize].id == info::KIND;
+                let id = &db.kinds[*kind as usize].id;
+                let is_info = id == info::KIND;
+                let buttons = if kinds::is_by_hand(id) { PLUS } else { BUTTONS } + BESIDE;
                 let list: Vec<Shape> = recipes
                     .iter()
                     .map(|&r| {
-                        let view = &db.entries[r as usize].view;
+                        let entry = &db.entries[r as usize];
                         if is_info {
-                            let mut bare = view.clone();
+                            let mut bare = entry.view.clone();
                             bare.note.clear();
                             shape::shape(&bare, &measure)
                         } else {
-                            shape::shape(view, &measure)
+                            shape_of(entry, level, focus, &measure)
                         }
                     })
                     .collect();
                 let width = list.iter().map(|s| s.width).fold(0.0, f32::max);
                 let height = list.iter().map(|s| s.height).fold(0.0, f32::max);
-                Shapes { list, width, height }
+                let bonus =
+                    recipes.iter().find_map(|&r| db.entries[r as usize].loot.as_ref().and_then(|page| page.bonus));
+                Shapes { list, width, buttons, height, bonus }
             })
             .collect();
-        let width = tabs.iter().map(|s| s.width).fold(0.0, f32::max);
+        let width = tabs.iter().map(|s| s.width + s.buttons).fold(0.0, f32::max);
         let height = tabs.iter().map(|s| s.height).fold(0.0, f32::max);
-        view.layout = Some(Layout { tabs, width, height });
+        let made = view.groups.iter().zip(&tabs).filter(|((kind, _), _)| {
+            let id = &db.kinds[*kind as usize].id;
+            id != info::KIND && !kinds::is_by_hand(id)
+        });
+        let unit = made.map(|(_, shapes)| shapes.height).reduce(f32::max).unwrap_or(3.0 * SLOT);
+        view.layout = Some(Layout { tabs, width, height, unit });
     }
     let layout = view.layout.as_ref()?;
     let shapes = layout.tabs.get(tab)?;
 
     let [sw, sh] = ctx.size;
-    let box_w = shapes.width + BUTTONS + 4.0;
+    let box_w = shapes.width + shapes.buttons;
     let box_h = shapes.height;
-    let widest = layout.width + BUTTONS + 4.0 + 16.0;
+    let widest = layout.width + 12.0;
     let tallest = HEADER + FOOTER + 2.0 * SPACING + layout.height;
     // The "recipes per page" setting: the height needed for that many recipes.
-    let height = (wanted > 0).then_some(HEADER + FOOTER + SPACING + wanted as f32 * (layout.height + SPACING));
+    let height =
+        (wanted > 0).then_some((HEADER + FOOTER + SPACING + wanted as f32 * (layout.unit + SPACING)).max(tallest));
     let ([x, y, w, h], home) = window_rect(ctx.size, screen, [widest, tallest], centred_search, height, offset);
     frame.window_home = Some(home);
     if std::mem::take(window_settle) {
@@ -97,13 +113,19 @@ pub(super) fn draw_window(
     let (header, footer, spacing) = (HEADER, FOOTER, SPACING);
     let per_page = (((h - header - footer - spacing) / (box_h + spacing)).floor() as usize).max(1);
     // The "Information" tab: the item, then its text, page after page.
-    let info_lines = (kind.id == info::KIND).then(|| {
-        let text: Vec<&str> = recipes.iter().map(|&r| db.entries[r as usize].view.note.as_str()).collect();
-        wrap(host, &text.join("\n\n"), w - 16.0)
-    });
     let info_per_page = ((h - header - footer - INFO_TOP) / LINE_H).floor().max(1.0) as usize;
-    let pages = match &info_lines {
-        Some(lines) => lines.len().div_ceil(info_per_page).max(1),
+    // Each item's lines, page after page; a single item, unless the whole tab is shown.
+    let info_pages: Option<Vec<(ItemKey, Vec<String>)>> = (kind.id == info::KIND).then(|| {
+        let mut pages = Vec::new();
+        for entry in recipes.iter().map(|&r| &db.entries[r as usize]) {
+            let Some(item) = entry.view.slots.first().and_then(|slot| slot.first()).map(|s| s.item) else { continue };
+            let lines = wrap(host, &entry.view.note, w - 16.0);
+            pages.extend(lines.chunks(info_per_page).map(|lines| (item, lines.to_vec())));
+        }
+        pages
+    });
+    let pages = match &info_pages {
+        Some(pages) => pages.len().max(1),
         None => recipes.len().div_ceil(per_page).max(1),
     };
     view.focus.page = view.focus.page.min(pages - 1);
@@ -138,11 +160,13 @@ pub(super) fn draw_window(
     frame.tabs = Some([x, y - TAB, w, TAB]);
     let tab_rect = |i: usize| x + (i - first) as f32 * TAB;
     let tab_tip = |i: usize| -> Tip { Tip::Lines(vec![kind_name(host, &db.kinds[view.groups[i].0 as usize].id)]) };
-    let icon_of = |i: usize| db.kinds[view.groups[i].0 as usize].icon.unwrap_or(view.focus.item);
+    let icon_of = |i: usize| db.kinds[view.groups[i].0 as usize].icon.or(view.focus.item());
     for i in (first..total.min(first + fits)).filter(|&i| i != tab) {
         let rect = [tab_rect(i), y - TAB + 3.0, TAB, TAB - 2.0];
         gui::tab(draw, rect, false);
-        gui::item(draw, icon_of(i), 1, rect[0] + 4.0, rect[1] + 4.0);
+        if let Some(icon) = icon_of(i) {
+            gui::item(draw, icon, 1, rect[0] + 4.0, rect[1] + 4.0);
+        }
         let tip = tab_tip(i);
         frame.hit(rect, Target::Tab(i), tip);
     }
@@ -155,7 +179,9 @@ pub(super) fn draw_window(
     if (first..first + fits).contains(&tab) {
         let rect = [tab_rect(tab), y - TAB, TAB, TAB + 3.0];
         gui::tab(draw, rect, true);
-        gui::item(draw, icon_of(tab), 1, rect[0] + 4.0, rect[1] + 5.0);
+        if let Some(icon) = icon_of(tab) {
+            gui::item(draw, icon, 1, rect[0] + 4.0, rect[1] + 5.0);
+        }
         let tip = tab_tip(tab);
         frame.hit([rect[0], rect[1], TAB, TAB], Target::Tab(tab), tip);
     }
@@ -171,6 +197,17 @@ pub(super) fn draw_window(
         frame.hit(next, target(true), Tip::None);
     };
     let title = gui::fit(draw, &kind_name(host, &kind.id), w - 2.0 * (small + 8.0));
+    // The title, a button as in JEI: everything this tab holds.
+    let whole = matches!(view.focus.subject, Subject::Kind(_));
+    let title_w = draw.text_width(&title) + 8.0;
+    let title_rect = [(x + (w - title_w) / 2.0).floor(), y + 5.0, title_w, 13.0];
+    if !whole {
+        if gui::inside(ctx.mouse, title_rect) {
+            draw.fill(title_rect, 0x40FF_FFFF);
+        }
+        let tip = tr(host, "loi.kind.all", "Click: everything in this tab");
+        frame.hit(title_rect, Target::Title, Tip::Lines(vec![tip]));
+    }
     gui::centred(draw, &title, x + w / 2.0, y + 8.0, gui::TEXT, false);
     if total > 1 {
         arrows(draw, frame, y + 5.0, Target::Category);
@@ -181,9 +218,25 @@ pub(super) fn draw_window(
         arrows(draw, frame, y + 20.0, Target::RecipePage);
     }
 
-    if let Some(lines) = &info_lines {
-        let start = view.focus.page * info_per_page;
-        draw_info(draw, frame, ctx, view.focus.item, &lines[start.min(lines.len())..], info_per_page, [x, area_top, w]);
+    // The level of Looting or Fortune the drops are shown at: its book, and a number.
+    if let Some(bonus) = shapes.bonus {
+        let button = [x + w - 5.0 - small - 2.0 - LEVEL, y + 20.0, LEVEL, small];
+        gui::text_button(draw, ctx.skin, button, "", true, gui::inside(ctx.mouse, button));
+        if let Some(book) = ctx.book {
+            draw.item(book, [button[0] + 2.0, button[1] + 1.0], 11.0);
+        }
+        gui::centred(draw, recipes::roman(level), button[0] + 21.0, button[1] + 3.0, gui::WHITE, true);
+        let tip = vec![
+            recipes::bonus_name(host, bonus, level),
+            tr(host, "loi.loot.level", "Click: next level, right click: previous"),
+        ];
+        frame.hit(button, Target::Level, Tip::Lines(tip));
+    }
+
+    if let Some(pages) = &info_pages {
+        if let Some((item, lines)) = pages.get(view.focus.page) {
+            draw_info(draw, frame, ctx, *item, lines, [x, area_top, w]);
+        }
         return Some([left, x + w]);
     }
 
@@ -197,26 +250,29 @@ pub(super) fn draw_window(
         let cx = bx + ((shapes.width - shape.width) / 2.0).floor();
         let cy = by + ((box_h - shape.height) / 2.0).floor();
         let entry = &db.entries[recipe as usize];
-        draw_recipe(draw, frame, &entry.view, shape, [cx, cy], ctx, Some(view.focus.item));
+        draw_recipe(draw, frame, entry, shape, [cx, cy], ctx, view.focus.item());
         visible.push(recipe);
         // The "+" is grayed out when it would do nothing: wrong workstation, grid too small,
-        // missing items (in red under the cursor, as in JEI).
+        // missing items (in red under the cursor, as in JEI). What no menu makes has none.
         let plus = [bx + box_w - PLUS, cy + shape.height - PLUS, PLUS, PLUS];
-        let hovered = gui::inside(ctx.mouse, plus);
-        let state = transfer_of(entry, kind, station, server_checks.get(&recipe).copied());
-        let ready = state == Transfer::Ready;
-        gui::text_button(draw, ctx.skin, plus, "+", ready, hovered);
-        if let Transfer::Missing(cells) = &state
-            && hovered
-        {
-            for &[sx, sy] in cells.iter().filter_map(|&i| shape.inputs.get(i)) {
-                draw.fill([cx + sx + 1.0, cy + sy + 1.0, 16.0, 16.0], 0x80FF_0000);
+        let by_hand = kinds::is_by_hand(&kind.id);
+        if !by_hand {
+            let hovered = gui::inside(ctx.mouse, plus);
+            let state = transfer_of(entry, kind, station, server_checks.get(&recipe).copied());
+            let ready = state == Transfer::Ready;
+            gui::text_button(draw, ctx.skin, plus, "+", ready, hovered);
+            if let Transfer::Missing(cells) = &state
+                && hovered
+            {
+                for &[sx, sy] in cells.iter().filter_map(|&i| shape.inputs.get(i)) {
+                    draw.fill([cx + sx + 1.0, cy + sy + 1.0, 16.0, 16.0], 0x80FF_0000);
+                }
             }
+            let target = if ready { Target::Transfer(recipe) } else { Target::Block };
+            frame.hit(plus, target, Tip::Lines(transfer_tip(host, &state, kind, open)));
         }
-        let target = if ready { Target::Transfer(recipe) } else { Target::Block };
-        frame.hit(plus, target, Tip::Lines(transfer_tip(host, &state, kind, open)));
         // The star: bookmarks the recipe, to come back to it in one click.
-        let star = [plus[0] - PLUS - 2.0, plus[1], PLUS, PLUS];
+        let star = if by_hand { plus } else { [plus[0] - PLUS - 2.0, plus[1], PLUS, PLUS] };
         let marked = bookmarks.iter().any(|mark| mark.recipe == Some(recipe));
         gui::button(draw, ctx.skin, star, true, gui::inside(ctx.mouse, star));
         gui::star(draw, star[0] + 2.0, star[1] + 2.0, if marked { gui::GOLD } else { gui::WHITE });
@@ -240,7 +296,6 @@ pub(super) fn draw_info(
     ctx: &Ctx,
     item: ItemKey,
     lines: &[String],
-    count: usize,
     [x, y, w]: [f32; 3],
 ) {
     let size = shape::BIG;
@@ -248,7 +303,7 @@ pub(super) fn draw_info(
     gui::slot(draw, sx, y + 2.0, size);
     let pad = ((size - 16.0) / 2.0).floor();
     item_cell(draw, frame, item, 1, [sx + pad, y + 2.0 + pad], [sx, y + 2.0, size, size], ctx.mouse);
-    for (i, line) in lines.iter().take(count).enumerate() {
+    for (i, line) in lines.iter().enumerate() {
         draw.text(line, [x + 8.0, y + INFO_TOP + i as f32 * LINE_H], gui::TEXT, false);
     }
 }

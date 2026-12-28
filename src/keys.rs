@@ -19,11 +19,27 @@ pub enum Action {
     Toggle,
     FocusSearch,
     Back,
+    /// The recipe seen before, and the one after it.
+    PreviousRecipe,
+    NextRecipe,
+    /// In the search field: an older search, and a newer one.
+    OlderSearch,
+    NewerSearch,
 }
 
 impl Action {
-    const ALL: [Action; 6] =
-        [Action::ShowRecipes, Action::ShowUses, Action::Bookmark, Action::Toggle, Action::FocusSearch, Action::Back];
+    const ALL: [Action; 10] = [
+        Action::ShowRecipes,
+        Action::ShowUses,
+        Action::Bookmark,
+        Action::Toggle,
+        Action::FocusSearch,
+        Action::Back,
+        Action::PreviousRecipe,
+        Action::NextRecipe,
+        Action::OlderSearch,
+        Action::NewerSearch,
+    ];
 
     fn id(self) -> &'static str {
         match self {
@@ -33,6 +49,10 @@ impl Action {
             Action::Toggle => "toggle",
             Action::FocusSearch => "focus_search",
             Action::Back => "back",
+            Action::PreviousRecipe => "previous_recipe",
+            Action::NextRecipe => "next_recipe",
+            Action::OlderSearch => "older_search",
+            Action::NewerSearch => "newer_search",
         }
     }
 
@@ -45,6 +65,10 @@ impl Action {
             Action::Toggle => ("key.keyboard.o", 2),
             Action::FocusSearch => ("key.keyboard.f", 2),
             Action::Back => ("key.keyboard.backspace", 0),
+            Action::PreviousRecipe => ("key.keyboard.left", 0),
+            Action::NextRecipe => ("key.keyboard.right", 0),
+            Action::OlderSearch => ("key.keyboard.up", 0),
+            Action::NewerSearch => ("key.keyboard.down", 0),
         }
     }
 }

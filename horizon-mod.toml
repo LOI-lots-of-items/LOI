@@ -1,6 +1,6 @@
 id = "loi"
 name = "LOI"
-version = "1.0.0"
+version = "1.1.0"
 description = "Lots of Items: a JEI-style recipe viewer: every item beside your inventory, with search, recipes and uses (R / U), bookmarks and a \"+\" to fill the grid. Other mods' recipes show up without them doing anything."
 authors = ["Uroko"]
 license = "MIT"
@@ -11,6 +11,6 @@ side = "client"
 capabilities = ["registries"]
 
 [native]
-game = "26.3"
-horizon = "c666da0ce8ba97d5542e9d321d40f9df10455e29"
-mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+game = "26.4.1"
+horizon = "a397caeaceaf33013856fcc42e439022effa5edb"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
