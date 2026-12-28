@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Join servers without LOI**: LOI is now declared a client mod, so a Horizon server that doesn't have it no longer refuses the player. A server that still runs LOI 1.0.0 must update too: it refuses players with the new version.
+
 ## 1.0.0
 
 First release of LOI (Lots of Items).
